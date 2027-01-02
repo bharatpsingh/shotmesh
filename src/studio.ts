@@ -48,7 +48,7 @@ export const LayerMoves: ReadonlyArray<readonly [LayerMove, string]> = [
 
 /** One-click camera moves, written as keys from the playhead to the end of the play range. */
 export type Motion = "pushIn" | "pullOut" | "orbit" | "orbitFocus" | "dollyZoom" | "rackFocus" | "parallax" | "lightSweep"
-    | "rimSweep" | "tiltReveal" | "flash" | "dip" | "whip"
+    | "rimSweep" | "tiltReveal" | "flash" | "dip" | "whip" | "glitchHit" | "flareHit" | "blurHit" | "colorFlash" | "prismHit" | "pixelHit"
 export const Motions: ReadonlyArray<readonly [Motion, string]> = [
     ["pushIn", "Push in"], ["pullOut", "Pull out"], ["orbit", "Orbit"], ["orbitFocus", "Orbit around focus"],
     ["dollyZoom", "Dolly zoom"], ["rackFocus", "Rack focus"], ["parallax", "Parallax slide"], ["lightSweep", "Light sweep"],
@@ -56,8 +56,20 @@ export const Motions: ReadonlyArray<readonly [Motion, string]> = [
 ]
 /** Short accents at the playhead, for cuts between camera setups */
 export const Transitions: ReadonlyArray<readonly [Motion, string]> = [
-    ["flash", "Flash cut"], ["dip", "Dip to black"], ["whip", "Whip pan"]
+    ["flash", "Flash cut"], ["dip", "Dip to black"], ["whip", "Whip pan"], ["glitchHit", "Glitch hit"], ["flareHit", "Light flare"],
+    ["blurHit", "Radial blur"], ["colorFlash", "Color flash"], ["prismHit", "Prism hit"], ["pixelHit", "Pixel burst"]
 ]
+type TransitionKind = "flash" | "dip" | "whip" | "glitchHit" | "flareHit" | "blurHit" | "colorFlash" | "prismHit" | "pixelHit"
+const isTransition = (motion: Motion): motion is TransitionKind => Transitions.some(([kind]) => kind === motion)
+/** The effect accents: which settings rise to which peak, how long before the playhead they start and how long they fade */
+const Accents: Record<Exclude<TransitionKind, "flash" | "dip" | "whip">, { peaks: ReadonlyArray<readonly [NumberKey, number]>, lead: number, tail: number }> = {
+    glitchHit: {peaks: [["glitch", 1]], lead: 0.05, tail: 0.25},
+    flareHit: {peaks: [["streak", 1.6], ["leak", 0.7]], lead: 0.12, tail: 0.45},
+    blurHit: {peaks: [["zblur", 0.9]], lead: 0.15, tail: 0.3},
+    colorFlash: {peaks: [["leak", 1], ["flash", 0.35]], lead: 0.06, tail: 0.35},
+    prismHit: {peaks: [["prism", 1], ["glitch", 0.3]], lead: 0.05, tail: 0.3},
+    pixelHit: {peaks: [["pxl", 0.8]], lead: 0.08, tail: 0.25}
+}
 
 const ProjectType = "fake-shots-project"
 
@@ -271,7 +283,7 @@ export class Studio {
 
     applyMotion(motion: Motion): void {
         this.history.commit()
-        if (motion === "flash" || motion === "dip" || motion === "whip") {
+        if (isTransition(motion)) {
             this.#applyTransition(motion)
             this.history.commit()
             return
@@ -335,10 +347,20 @@ export class Studio {
     }
 
     /** A quick accent centred on the playhead: hides a cut between two camera setups keyed with Constant */
-    #applyTransition(kind: "flash" | "dip" | "whip"): void {
+    #applyTransition(kind: TransitionKind): void {
         const {animation, params} = this
         const at = animation.snap(animation.time)
         const clampTime = (time: number) => animation.snap(Math.max(0, Math.min(animation.duration, time)))
+        if (kind !== "flash" && kind !== "dip" && kind !== "whip") {
+            // the setting rises to its peak at the playhead and falls back to what it was, so the look around it is kept
+            const {peaks, lead, tail} = Accents[kind]
+            const base = peaks.map(([channel]) => [channel, params.values[channel]] as const)
+            animation.setKeys(base, clampTime(at - lead))
+            animation.setKeys(peaks.map(([channel, peak]) => [channel, Math.max(peak, params.values[channel])] as const), at)
+            animation.setKeys(base, clampTime(at + tail))
+            this.showMessage(`${Transitions.find(([id]) => id === kind)?.[1]} keyed around ${at.toFixed(2)} s.`)
+            return
+        }
         if (kind === "whip") {
             const {yaw, x} = params.values
             animation.setKeys([["yaw", yaw], ["x", x]], clampTime(at - 0.15))
