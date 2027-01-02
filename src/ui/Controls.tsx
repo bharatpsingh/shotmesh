@@ -5,7 +5,7 @@ import {Capture} from "@/capture"
 import {Advanced, Defaults, lookOnly, NumberKey, OverlayCount, SliderGroups, Stylised, Values} from "@/params"
 import {BlendMode, BlendModes, Placement, RevealDirection} from "@/renderer"
 import {DefaultShape, ShapeKind, ShapeKinds} from "@/shape"
-import {LayerMove, LayerMoves, Studio} from "@/studio"
+import {LayerMove, LayerMoves, Studio, TitlePreset, TitlePresets} from "@/studio"
 import {DefaultText, TextFont, TextFonts, TextSpec, TextWeights} from "@/text"
 import {Fonts, FontTypes} from "@/fonts"
 import {Modulator, ModulatorCount, ModulatorTargets} from "@/modulate"
@@ -283,7 +283,18 @@ const LayersSection = ({lifecycle, studio}: { lifecycle: Lifecycle, studio: Stud
         <button title="A ring, box, underline or arrow to point at a part of the interface; it draws itself on with Reveal"
                 onclick={() => studio.addShape({...DefaultShape})}>+ Add shape</button>
     )
-    const adders: HTMLElement = <div className="row adders">{addLabel}{addText}{addShape}</div>
+    // ready-made animated titles, added at the playhead
+    const titlePick: HTMLSelectElement = (
+        <select aria-label="Add an animated title" title="Add a ready-made animated title at the playhead" onchange={() => {
+            const preset = titlePick.value as TitlePreset
+            titlePick.value = ""
+            if (preset) {void studio.addTitle(preset)}
+        }}>
+            <option value="">+ Title preset…</option>
+            {TitlePresets.map(([id, label]) => <option value={id}>{label}</option>)}
+        </select>
+    )
+    const adders: HTMLElement = <div className="row adders">{addLabel}{addText}{addShape}{titlePick}</div>
     const cards = Array.from({length: OverlayCount}, (_, index) => {
         // the name opens and closes the layer's settings, by pointer or keyboard
         const name: HTMLButtonElement = <button className="layer-name" aria-expanded="false"

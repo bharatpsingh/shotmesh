@@ -9,7 +9,7 @@ import {AudioTrackConfig, Container, MediaWriter} from "@/writer"
 import {FrameArchive} from "@/archive"
 import {GifLongSide, GifWriter} from "@/gif"
 import {Defaults, NumberKey, NumberKeys, OverlayCount, overlayKey, Params, sanitize, shaken, Values} from "@/params"
-import {drawText, renderText, sanitizeText, TextSpec, TextUnits} from "@/text"
+import {DefaultText, drawText, renderText, sanitizeText, TextSpec, TextUnits} from "@/text"
 import {modulate, Modulator, sanitizeModulators} from "@/modulate"
 import {Fonts} from "@/fonts"
 import {DeviceCanvas, DeviceFrame, DeviceFrames} from "@/device"
@@ -59,6 +59,20 @@ export const Transitions: ReadonlyArray<readonly [Motion, string]> = [
     ["flash", "Flash cut"], ["dip", "Dip to black"], ["whip", "Whip pan"], ["glitchHit", "Glitch hit"], ["flareHit", "Light flare"],
     ["blurHit", "Radial blur"], ["colorFlash", "Color flash"], ["prismHit", "Prism hit"], ["pixelHit", "Pixel burst"]
 ]
+/** Ready-made animated titles: a look for the words and how they come in, added as a text layer at the playhead */
+export type TitlePreset = "cinematic" | "typeOn" | "blurReveal" | "bigPop" | "neon" | "lowerThird"
+export const TitlePresets: ReadonlyArray<readonly [TitlePreset, string]> = [
+    ["cinematic", "Cinematic title"], ["typeOn", "Typed on"], ["blurReveal", "Blur reveal"],
+    ["bigPop", "Big pop"], ["neon", "Neon glow"], ["lowerThird", "Lower third"]
+]
+const TitleLooks: Record<TitlePreset, { spec: Partial<TextSpec>, reveal: RevealDirection, move: LayerMove, y: number, size: number }> = {
+    cinematic: {spec: {content: "YOUR PLUGIN", weight: 300, tracking: 0.35, glow: 0.3}, reveal: "letters", move: "wipe", y: 0.5, size: 0.55},
+    typeOn: {spec: {content: "Now available", font: "Geist Mono", weight: 400, tracking: 0.05}, reveal: "letters", move: "wipe", y: 0.5, size: 0.45},
+    blurReveal: {spec: {content: "Your plugin", weight: 600, shadow: 0.4}, reveal: "blur", move: "wipe", y: 0.5, size: 0.5},
+    bigPop: {spec: {content: "OUT NOW", weight: 800, shadow: 0.6, tracking: -0.02}, reveal: "left", move: "pop", y: 0.5, size: 0.6},
+    neon: {spec: {content: "Your plugin", weight: 600, glow: 0.9, color: "#9fe8ff"}, reveal: "words", move: "fadeIn", y: 0.5, size: 0.5},
+    lowerThird: {spec: {content: "What it does, in one line", align: "left", weight: 400, shadow: 0.5}, reveal: "left", move: "slideRight", y: 0.82, size: 0.4}
+}
 type TransitionKind = "flash" | "dip" | "whip" | "glitchHit" | "flareHit" | "blurHit" | "colorFlash" | "prismHit" | "pixelHit"
 const isTransition = (motion: Motion): motion is TransitionKind => Transitions.some(([kind]) => kind === motion)
 /** The effect accents: which settings rise to which peak, how long before the playhead they start and how long they fade */
@@ -1070,6 +1084,23 @@ export class Studio {
      * One-click layer animations, keyed from the playhead: in-moves over the next 0.6 s,
      * the out-move over the last 0.6 s of the play range. Opacity, size and position stay animatable afterwards.
      */
+    /** Adds a ready-made animated title at the playhead, as one undo step. Edit its words and look in Layers afterwards. */
+    async addTitle(preset: TitlePreset): Promise<void> {
+        const look = TitleLooks[preset]
+        // held from the start, so adding the layer, placing it and animating it is a single undo step
+        this.history.hold(true)
+        let index = -1
+        try {
+            index = await this.addText({...DefaultText, ...look.spec})
+            if (index < 0) {return}
+            this.setOverlayState(index, {reveal: look.reveal})
+            this.params.update({[overlayKey(index, "x")]: look.spec.align === "left" ? 0.3 : 0.5, [overlayKey(index, "y")]: look.y, [overlayKey(index, "s")]: look.size})
+            this.animateLayer(index, look.move)
+        } finally {this.history.hold(false)}
+        if (index < 0) {return}
+        this.showMessage(`${TitlePresets.find(([id]) => id === preset)?.[1]} added on layer ${index + 1}. Change the words in Layers.`)
+    }
+
     animateLayer(index: number, move: LayerMove): void {
         const {animation, params} = this
         const values = params.values

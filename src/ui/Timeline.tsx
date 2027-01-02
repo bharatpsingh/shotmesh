@@ -3,7 +3,7 @@ import {Events} from "@opendaw/lib-dom"
 import {createElement} from "@opendaw/lib-jsx"
 import {FrameRates, Key, Preset, Presets} from "@/animation"
 import {ChannelGroups, channelLabel, NumberKey, OverlayCount, overlayKey} from "@/params"
-import {Motion, Motions, Studio, Transitions} from "@/studio"
+import {Motion, Motions, Studio, TitlePresets, Transitions} from "@/studio"
 import {Actions} from "@/ui/actions"
 import {Icon} from "@/ui/icons"
 import {setOn} from "@/ui/state"
@@ -1376,6 +1376,9 @@ export const Timeline = ({lifecycle, studio}: Construct) => {
         {id: "bars", label: "Round range to bars", group: "Audio", run: () => studio.roundToBars()},
         ...[...Motions, ...Transitions].map(([kind, label]) => ({
             id: `motion-${kind}`, label: `Motion: ${label}`, group: "Motion", keywords: "camera move preset", run: () => studio.applyMotion(kind)
+        })),
+        ...TitlePresets.map(([id, label]) => ({
+            id: `title-${id}`, label: `Title: ${label}`, group: "Layers", keywords: "text animated title preset", run: () => void studio.addTitle(id)
         })),
         {id: "dope", label: "Dope sheet", group: "Timeline", shortcut: "D", run: () => setMode("dope")},
         {id: "graph", label: "Graph editor", group: "Timeline", shortcut: "D", run: () => setMode("graph")},
