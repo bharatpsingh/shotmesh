@@ -17,6 +17,7 @@ export const Targets: ReadonlyArray<Target> = [
     {id: "feed", name: "Instagram feed", detail: "4:5 · 1080 × 1350", ratio: 4 / 5, longSide: 1350},
     {id: "square", name: "Square post", detail: "1:1 · 2160 × 2160", ratio: 1, longSide: 2160},
     {id: "youtube", name: "YouTube 4K", detail: "16:9 · 3840 × 2160", ratio: 16 / 9, longSide: 3840},
+    {id: "qhd", name: "2K", detail: "16:9 · 2560 × 1440", ratio: 16 / 9, longSide: 2560},
     {id: "hd", name: "Full HD", detail: "16:9 · 1920 × 1080", ratio: 16 / 9, longSide: 1920},
     {id: "product", name: "Product page", detail: "16:10 · 2880 × 1800", ratio: 16 / 10, longSide: 2880},
     {id: "banner", name: "Banner", detail: "21:9 · 2560 × 1097", ratio: 21 / 9, longSide: 2560},
